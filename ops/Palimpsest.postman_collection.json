@@ -4,8 +4,8 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "base", "value": "http://localhost:8080" },
-    { "key": "folio", "value": "flood-rehearsal" },
+    { "key": "base", "value": "http://127.0.0.1:8088" },
+    { "key": "folio", "value": "postman-{{$timestamp}}" },
     { "key": "curator_pass", "value": "curator-local" },
     { "key": "examiner_pass", "value": "examiner-local" },
     { "key": "historian_pass", "value": "historian-local" }
@@ -13,7 +13,18 @@
   "item": [
     {
       "name": "Health",
-      "request": { "method": "GET", "url": "{{base}}/health" }
+      "request": { "method": "GET", "url": "{{base}}/health" },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Health is 200 ok', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().ok).to.eql(true); });"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Sign in (Curator)",
@@ -21,10 +32,7 @@
         "method": "POST",
         "url": "{{base}}/login",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"name\": \"curator\", \"password\": \"{{curator_pass}}\"}"
-        }
+        "body": { "mode": "raw", "raw": "{\"name\": \"curator\", \"password\": \"{{curator_pass}}\"}" }
       },
       "event": [
         {
@@ -32,7 +40,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "if (pm.response.code === 201) pm.collectionVariables.set('token', pm.response.json().token);"
+              "pm.test('Curator login 201', () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) { pm.collectionVariables.set('token', pm.response.json().token); pm.collectionVariables.set('run_folio', 'pm-' + Date.now()); }"
             ]
           }
         }
@@ -44,10 +53,7 @@
         "method": "POST",
         "url": "{{base}}/login",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"name\": \"examiner\", \"password\": \"{{examiner_pass}}\"}"
-        }
+        "body": { "mode": "raw", "raw": "{\"name\": \"examiner\", \"password\": \"{{examiner_pass}}\"}" }
       },
       "event": [
         {
@@ -55,6 +61,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
+              "pm.test('Examiner login 201', () => pm.response.to.have.status(201));",
               "if (pm.response.code === 201) pm.collectionVariables.set('examiner_token', pm.response.json().token);"
             ]
           }
@@ -67,10 +74,7 @@
         "method": "POST",
         "url": "{{base}}/login",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"name\": \"historian\", \"password\": \"{{historian_pass}}\"}"
-        }
+        "body": { "mode": "raw", "raw": "{\"name\": \"historian\", \"password\": \"{{historian_pass}}\"}" }
       },
       "event": [
         {
@@ -78,6 +82,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
+              "pm.test('Historian login 201', () => pm.response.to.have.status(201));",
               "if (pm.response.code === 201) pm.collectionVariables.set('historian_token', pm.response.json().token);"
             ]
           }
@@ -90,152 +95,248 @@
         "method": "GET",
         "url": "{{base}}/api/collection",
         "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Collection 200', () => pm.response.to.have.status(200));"]
+          }
+        }
+      ]
     },
     {
       "name": "Folio State",
       "request": {
         "method": "GET",
-        "url": "{{base}}/api/folio/{{folio}}",
+        "url": "{{base}}/api/folio/{{run_folio}}",
         "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Folio opening is 32 arrangements', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().finding.total).to.eql(32); });"]
+          }
+        }
+      ]
     },
     {
       "name": "Folio Historical State (?at=0)",
       "request": {
         "method": "GET",
-        "url": "{{base}}/api/folio/{{folio}}?at=0",
+        "url": "{{base}}/api/folio/{{run_folio}}?at=0",
         "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Historical v0 is 200', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().version).to.eql(0); });"]
+          }
+        }
+      ]
     },
     {
       "name": "Analysis",
       "request": {
         "method": "GET",
-        "url": "{{base}}/api/folio/{{folio}}/analysis",
+        "url": "{{base}}/api/folio/{{run_folio}}/analysis",
         "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Analysis 200', () => pm.response.to.have.status(200));"]
+          }
+        }
+      ]
     },
     {
       "name": "Check Arrangement",
       "request": {
         "method": "POST",
-        "url": "{{base}}/api/folio/{{folio}}/check",
+        "url": "{{base}}/api/folio/{{run_folio}}/check",
         "header": [
           { "key": "Content-Type", "value": "application/json" },
           { "key": "Authorization", "value": "Bearer {{token}}" }
         ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"key\": \"A+.Q+.D+.I+.O+.G+/B+.W+.E+.N+.P+.H+\"}"
+        "body": { "mode": "raw", "raw": "{\"key\": \"A+.Q+.D+.I+.O+.G+/B+.W+.E+.N+.P+.H+\"}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Check returns admitted flag and reasons', () => { pm.response.to.have.status(201); pm.expect(pm.response.json()).to.have.property('admitted'); });"]
+          }
         }
-      }
+      ]
     },
     {
       "name": "Plan",
       "request": {
         "method": "GET",
-        "url": "{{base}}/api/folio/{{folio}}/plan",
+        "url": "{{base}}/api/folio/{{run_folio}}/plan",
         "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
-      }
-    },
-    {
-      "name": "Journal",
-      "request": {
-        "method": "GET",
-        "url": "{{base}}/api/folio/{{folio}}/events",
-        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Plan prefers T6', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().preferred.id).to.eql('T6'); });"]
+          }
+        }
+      ]
     },
     {
       "name": "Open (Curator)",
       "request": {
         "method": "POST",
-        "url": "{{base}}/api/folio/{{folio}}",
+        "url": "{{base}}/api/folio/{{run_folio}}",
         "header": [
           { "key": "Content-Type", "value": "application/json" },
           { "key": "Authorization", "value": "Bearer {{token}}" }
         ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"action\": \"open\", \"version\": 0, \"key\": \"{{$guid}}\"}"
+        "body": { "mode": "raw", "raw": "{\"action\": \"open\", \"version\": 0, \"key\": \"{{$guid}}\"}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Open -> Study (v1)', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().phase).to.eql('Study'); });"]
+          }
         }
-      }
+      ]
     },
     {
       "name": "Authorise T4 (Curator)",
       "request": {
         "method": "POST",
-        "url": "{{base}}/api/folio/{{folio}}",
+        "url": "{{base}}/api/folio/{{run_folio}}",
         "header": [
           { "key": "Content-Type", "value": "application/json" },
           { "key": "Authorization", "value": "Bearer {{token}}" }
         ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"action\": \"authorise\", \"test\": \"T4\", \"version\": 1, \"key\": \"{{$guid}}\"}"
+        "body": { "mode": "raw", "raw": "{\"action\": \"authorise\", \"test\": \"T4\", \"version\": 1, \"key\": \"{{$guid}}\"}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Authorise T4 -> Pending (v2)', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().phase).to.eql('Pending'); });"]
+          }
         }
-      }
+      ]
     },
     {
       "name": "Record T4=yes (Examiner)",
       "request": {
         "method": "POST",
-        "url": "{{base}}/api/folio/{{folio}}",
+        "url": "{{base}}/api/folio/{{run_folio}}",
         "header": [
           { "key": "Content-Type", "value": "application/json" },
           { "key": "Authorization", "value": "Bearer {{examiner_token}}" }
         ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"action\": \"record\", \"test\": \"T4\", \"answer\": \"yes\", \"version\": 2, \"key\": \"{{$guid}}\"}"
+        "body": { "mode": "raw", "raw": "{\"action\": \"record\", \"test\": \"T4\", \"answer\": \"yes\", \"version\": 2, \"key\": \"{{$guid}}\"}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Record T4=yes -> Study (v3)', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().version).to.eql(3); });"]
+          }
         }
-      }
+      ]
     },
     {
       "name": "Revise Reading (Examiner)",
       "request": {
         "method": "POST",
-        "url": "{{base}}/api/folio/{{folio}}",
+        "url": "{{base}}/api/folio/{{run_folio}}",
         "header": [
           { "key": "Content-Type", "value": "application/json" },
           { "key": "Authorization", "value": "Bearer {{examiner_token}}" }
         ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"action\": \"revise\", \"test\": \"T4\", \"answer\": \"no\", \"reason\": \"Second reading\", \"version\": 3, \"key\": \"{{$guid}}\"}"
+        "body": { "mode": "raw", "raw": "{\"action\": \"revise\", \"test\": \"T4\", \"answer\": \"no\", \"reason\": \"Second reading\", \"version\": 3, \"key\": \"{{$guid}}\"}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Revise T4 -> no (v4)', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().version).to.eql(4); });"]
+          }
         }
-      }
+      ]
     },
     {
       "name": "Submit (Curator)",
       "request": {
         "method": "POST",
-        "url": "{{base}}/api/folio/{{folio}}",
+        "url": "{{base}}/api/folio/{{run_folio}}",
         "header": [
           { "key": "Content-Type", "value": "application/json" },
           { "key": "Authorization", "value": "Bearer {{token}}" }
         ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"action\": \"submit\", \"version\": 3, \"key\": \"{{$guid}}\"}"
+        "body": { "mode": "raw", "raw": "{\"action\": \"submit\", \"version\": 4, \"key\": \"{{$guid}}\"}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Submit -> Review (v5)', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().phase).to.eql('Review'); });"]
+          }
         }
-      }
+      ]
     },
     {
       "name": "Publish (Historian)",
       "request": {
         "method": "POST",
-        "url": "{{base}}/api/folio/{{folio}}",
+        "url": "{{base}}/api/folio/{{run_folio}}",
         "header": [
           { "key": "Content-Type", "value": "application/json" },
           { "key": "Authorization", "value": "Bearer {{historian_token}}" }
         ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"action\": \"publish\", \"version\": 4, \"key\": \"{{$guid}}\"}"
+        "body": { "mode": "raw", "raw": "{\"action\": \"publish\", \"version\": 5, \"key\": \"{{$guid}}\"}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Publish -> Published (v6)', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().phase).to.eql('Published'); });"]
+          }
         }
-      }
+      ]
+    },
+    {
+      "name": "Journal",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/api/folio/{{run_folio}}/events",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Journal has 6 events', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().length).to.eql(6); });"]
+          }
+        }
+      ]
     }
   ]
 }
