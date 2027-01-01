@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Palimpsest (CS 301 L Final Exam) — Full Engineering &amp; Deployment Report</title>
+  <style>
+    body { font-family: "Segoe UI", Arial, sans-serif; max-width: 900px; margin: 28px auto; color: #1f2328; line-height: 1.5; font-size: 13px; }
+    h1 { font-size: 24px; border-bottom: 2px solid #1f4942; padding-bottom: 6px; color: #1f4942; }
+    h2 { font-size: 17px; margin-top: 22px; border-bottom: 1px solid #d0d7de; padding-bottom: 4px; color: #1f4942; }
+    h3 { font-size: 14px; margin-top: 14px; color: #333; }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 12px; }
+    th, td { border: 1px solid #d0d7de; padding: 6px 8px; text-align: left; }
+    th { background: #f6f8fa; }
+    code, pre { background: #f6f8fa; padding: 2px 5px; border-radius: 4px; font-family: Consolas, monospace; font-size: 11.5px; }
+    pre { padding: 10px; overflow-x: auto; border: 1px solid #d0d7de; }
+    .shot { margin: 14px 0; page-break-inside: avoid; }
+    .shot img { width: 100%; border: 1px solid #b8ae96; border-radius: 4px; }
+    .shot figcaption { font-size: 11.5px; color: #57606a; margin-top: 4px; font-style: italic; }
+  </style>
+</head>
+<body>
+  <h1>PALIMPSEST (CS 301 L Final Exam) — Full Engineering &amp; Deployment Report</h1>
+  <p><b>Student ID:</b> 241949 &nbsp;|&nbsp; <b>Course:</b> CS 301 L (Full Stack Web Development Lab) &nbsp;|&nbsp; <b>Date:</b> 1 January 2027 &nbsp;|&nbsp; <b>Repo:</b> <code>https://github.com/Maryam010011/os-lab</code> (tags: <code>baseline</code>, <code>release-1.0.0</code>)</p>
+
+  <h2>1. Step-by-Step Implementation &amp; Verification</h2>
+  <ol>
+    <li><b>Phase 1 — Baseline:</b> Initialized Git repo, committed untouched starter at tag <code>baseline</code>. Verified baseline defect symptoms on Flood opening: 24 arrangements (expected 32) and recommended T2 (expected T6).</li>
+    <li><b>Phase 2 — Domain Correctness, Exact Planner &amp; Proofs:</b> Fixed all 11 domain defects in <code>src/evidence.ts</code>, <code>src/folio.ts</code>, and <code>src/model.ts</code> (<code>before</code> same-row rule, distinct disputed boxes for allowance, forbidding <code>^</code>/<code>$</code> internally, ASCII tie-breaking, <code>[1e-9, 1-1e-9]</code> probability clamp, shared <code>seamFeatures()</code>, blank/pending patch consumption, max 1 blank, <code>yes&lt;-&gt;no</code> revision rules, blocking <code>authorise</code> at Conflict, per-action payload validation). Rewrote <code>recommend()</code> as exact memoised DP with no depth cap, verified against independent <code>bruteForceRecommend()</code> and <code>scripts/check-proof.cjs</code>.</li>
+    <li><b>Phase 3 — API, Integrity, Cache &amp; Replay:</b> Keyed Redis cache by <code>folio:&lt;id&gt;:v&lt;version&gt;</code>; enforced full-command idempotency returning stored responses; validated <code>?at=</code> (400 on invalid); returned structured JSON on <code>/check</code>; blocked <code>/metrics/</code> in NGINX; added TypeORM migration <code>InitSchema1700000000000</code> and append-only Postgres trigger.</li>
+    <li><b>Phase 4 — Seam Model Evaluation:</b> Trained on batches 1–75, validated on 76–90, refit 1–90, evaluated on 91–120: Logistic Regression (<code>logit-2</code>) achieved Brier <b>0.1595</b> vs. Binned Naive Bayes <b>0.1659</b> vs. Constant <b>0.2436</b>, with <code>apiParity: true</code>.</li>
+    <li><b>Phase 5 — React SPA Refactor:</b> Split <code>web/main.jsx</code> into Redux Toolkit draft slice (<code>web/store.js</code>), Context (<code>FolioContext.jsx</code>), polling hook (<code>useFolio.js</code>), and routed views (<code>Login.jsx</code>, <code>Table.jsx</code>, <code>Inspections.jsx</code>, <code>Journal.jsx</code>, <code>FindingBanner.jsx</code>).</li>
+    <li><b>Phase 6 — Operations, Load &amp; Monitoring:</b> Fixed <code>ops/prometheus.yml</code> (<code>job_name: palimpsest</code>) and <code>ops/board.json</code> (<code>job="palimpsest"</code>); added <code>ops/alerts.yml</code>; rewrote seeded <code>scripts/load.cjs</code>.</li>
+    <li><b>Phase 7 &amp; 8 — Tests &amp; CI/CD:</b> Added 29 automated tests (<code>tests/archive.test.cjs</code>, <code>tests/extra.test.cjs</code>) and digest-pinned promotion pipeline (<code>.github/workflows/release.yml</code>, <code>ops/release.sh</code>).</li>
+  </ol>
+
+  <h2>2. Rehearsal &amp; Model Results (Verified)</h2>
+  <table>
+    <thead><tr><th>Scenario</th><th>Arrangements</th><th>D / A / Pairs</th><th>Verdict</th><th>Preferred / Minimal Set</th></tr></thead>
+    <tbody>
+      <tr><td>Flood Opening</td><td>32</td><td>16 / 16 / 256</td><td>Disputed</td><td><b>T6</b> (worst 6, exp 0.384, cost 3.47)</td></tr>
+      <tr><td>Flood after T4=yes</td><td>8</td><td>4 / 4 / 16</td><td>Disputed</td><td><b>T9</b> (worst 0, exp 0, cost 1.4)</td></tr>
+      <tr><td>Flood after T5=no</td><td>4</td><td>0 / 4 / 0</td><td>Affirmed</td><td><b>STOP</b>; minimal set <code>[T4, T5]</code></td></tr>
+      <tr><td>Flood Blank Variants</td><td>16 / 8</td><td>—</td><td>Disputed</td><td><code>T4=blank,T5=no</code> → 16; <code>T4=yes,T5=blank</code> → 8</td></tr>
+      <tr><td>Ash Conflict (L1=y, L2=y, L3=n)</td><td>0</td><td>0 / 0 / 0</td><td>Conflict</td><td>Inconsistent: <code>[L1,L2,L3]</code>; Withdrawal: <code>[L1]</code></td></tr>
+      <tr><td>Ash after L3 revised to yes</td><td>1</td><td>0 / 1 / 0</td><td>Affirmed</td><td>Minimal set <code>[L1]</code>, budget 0</td></tr>
+    </tbody>
+  </table>
+
+  <h2>3. Live Docker Deployment &amp; Step-by-Step Verification</h2>
+  <p>Deployed all 7 containers via <code>$env:EDGE_PORT="8088"; docker compose up --no-build -d --wait</code> (host port 8080 was held by an unrelated host Java process PID 7108).</p>
+  <figure class="shot">
+    <img src="../evidence/screenshots/docker-desktop.png" alt="Docker Desktop running all 7 containers" />
+    <figcaption>Figure 1: Docker Desktop showing all 7 healthy services (<code>cache-1</code>, <code>db-1</code>, <code>prometheus-1</code>, <code>grafana-1</code>, <code>west-1</code>, <code>east-1</code>, <code>edge-1</code>) and structured JSON request logs.</figcaption>
+  </figure>
+
+  <h3>3.1 PostgreSQL Database Tables, Locks, EXPLAIN ANALYZE &amp; pg_dump Replay</h3>
+  <ul>
+    <li><b>Two-connection lock test:</b> Connection 1 held <code>pg_advisory_xact_lock(hashtext('lock-folio'))</code>; Connection 2 timed out with <code>55P03</code>; Connection 3 on <code>unrelated-folio</code> progressed immediately.</li>
+    <li><b>EXPLAIN ANALYZE (10,000 rows):</b> <code>Bitmap Index Scan on idx_decision_folio_version</code>, <code>Execution Time: 0.383 ms</code>.</li>
+    <li><b>Append-only trigger:</b> <code>DELETE FROM decision</code> rejected with <code>Decision journal is append-only; DELETE is not permitted</code>.</li>
+    <li><b>pg_dump Restore &amp; Replay:</b> Restored into <code>evidence_restore</code> and ran <code>scripts/replay.cjs</code>: <code>replayedVersion: 7, divergences: [], match: true</code>.</li>
+  </ul>
+  <figure class="shot">
+    <img src="../evidence/screenshots/db-tables.png" alt="PostgreSQL tables and rows" />
+    <figcaption>Figure 2: PostgreSQL (<code>palimpsest-db-1</code>) showing <code>folio</code> and <code>decision</code> tables and live committed rows.</figcaption>
+  </figure>
+
+  <h3>3.2 Postman End-to-End API Verification (17/17 Passed)</h3>
+  <figure class="shot">
+    <img src="../evidence/screenshots/postman-17-pass.jpg" alt="Postman 17 passed 0 failed" />
+    <figcaption>Figure 3: Postman Runner executing all 17 requests against <code>http://127.0.0.1:8088</code> (17 Passed, 0 Failed, 0 Errors).</figcaption>
+  </figure>
+
+  <h2>4. Deployed Web Application Pages &amp; Modules (<code>http://127.0.0.1:8088</code>)</h2>
+  <figure class="shot">
+    <img src="../evidence/screenshots/app-login.png" alt="Palimpsest Login Page" />
+    <figcaption>Figure 4: Login console (<code>/#/login</code>) with role selection (curator, examiner, historian).</figcaption>
+  </figure>
+  <figure class="shot">
+    <img src="../evidence/screenshots/app-table.png" alt="Palimpsest Reading Table" />
+    <figcaption>Figure 5: Reading Table (<code>/#/folio/flood-rehearsal/table</code>) showing Finding Banner, Museum Label, Interactive Dawn/Dusk Draft, Opposing Readings Side-by-Side, and Fragment Tray.</figcaption>
+  </figure>
+  <figure class="shot">
+    <img src="../evidence/screenshots/app-inspections.png" alt="Palimpsest Conservation Desk and Planner" />
+    <figcaption>Figure 6: Conservation Desk &amp; Inspection Planner (<code>/#/folio/flood-rehearsal/inspections</code>) showing remaining budget, consumed patches, and exact DP recommendations.</figcaption>
+  </figure>
+  <figure class="shot">
+    <img src="../evidence/screenshots/app-journal.png" alt="Palimpsest Decision Journal" />
+    <figcaption>Figure 7: Decision Journal (<code>/#/folio/flood-rehearsal/journal</code>) showing immutable versioned history (<code>v0</code>–<code>v4</code>) with collection hash and model version.</figcaption>
+  </figure>
+
+  <h2>5. Load Testing, Lost-Replica Exercise &amp; Prometheus Monitoring</h2>
+  <ul>
+    <li><b>Healthy Load (<code>SEED=1001</code>, 1000 ops, 20 clients):</b> <code>396.18 ops/s</code>, Reads <code>p50=34.7ms, p95=71.87ms</code>, Decisions <code>p50=37.98ms, p95=135.62ms</code>, <code>0</code> unexpected errors, <code>perNode: { east: 500, west: 500 }</code>.</li>
+    <li><b>Degraded Load (<code>west</code> stopped, <code>SEED=1002</code>, 1000 ops, 20 clients):</b> <code>221.52 ops/s</code>, Reads <code>p50=19.95ms, p95=32.4ms</code>, Decisions <code>p50=31.4ms, p95=65.51ms</code>, <code>0</code> unexpected errors, <code>perNode: { east: 1000 }</code>.</li>
+    <li><b>Journal Reconciliation:</b> After restoring <code>west</code>, PostgreSQL <code>decision</code> table confirmed <b>240</b> unique accepted keys (120 + 120).</li>
+    <li><b>Alert Trigger:</b> <code>PalimpsestLostRedundancy</code> triggered (<code>state: "pending", value: "1e+00"</code>) while <code>west:3000</code> was down; both targets returned to <code>up</code> after restart.</li>
+  </ul>
+  <figure class="shot">
+    <img src="../evidence/screenshots/prometheus-targets.png" alt="Prometheus Targets UP" />
+    <figcaption>Figure 8: Prometheus (<code>http://127.0.0.1:9090/targets</code>) showing <code>east:3000</code> and <code>west:3000</code> UP under <code>job="palimpsest"</code>.</figcaption>
+  </figure>
+
+  <h2>6. Clean-Start Commands</h2>
+  <pre>npm ci
+npm run build
+npm test
+npm run check
+# Docker Compose:
+node scripts/setup.cjs
+docker build -t palimpsest:local .
+docker compose up --no-build -d --wait</pre>
+</body>
+</html>
