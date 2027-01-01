@@ -260,9 +260,9 @@ test("13. blank and pending authorisations consume patches immediately", () => {
     { key: "k2", version: 1, action: "authorise", test: "T4" },
     "curator",
   );
-  // T4 uses patch O1; T3 also uses O1, so T3 must be unavailable while pending
+  // T4 uses patch N1; T2 also uses N1, so T2 must be unavailable while pending
   assert.equal(
-    remaining(s, flood).some((t) => t.id === "T3"),
+    remaining(s, flood).some((t) => t.id === "T2"),
     false,
   );
   s = decide(
@@ -270,9 +270,9 @@ test("13. blank and pending authorisations consume patches immediately", () => {
     { key: "k3", version: 2, action: "record", test: "T4", answer: "blank" },
     "examiner",
   );
-  // After blank, O1 remains consumed
+  // After blank, N1 remains consumed
   assert.equal(
-    remaining(s, flood).some((t) => t.id === "T3"),
+    remaining(s, flood).some((t) => t.id === "T2"),
     false,
   );
 });
