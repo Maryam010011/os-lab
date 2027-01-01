@@ -65,13 +65,28 @@ See [`docs/DEFECTS.md`](DEFECTS.md) for the full 19-item defect log with minimal
 
 ---
 
-## 6. API, Persistence, Replay, CI/CD & Operations
+## 6. API, Persistence, Replay, CI/CD & Operations (Verified on Live Docker Stack)
 
-- **State & Replay:** `scripts/replay.cjs` verified 0 divergences on both Flood (7 events) and Ash (10 events).
-- **PostgreSQL Locks, `EXPLAIN ANALYZE`, `pg_dump` Restore, Docker Compose Load Test & Alert Trigger:** **NOT VERIFIED** in this environment because the Docker daemon is not running (`//./pipe/docker_engine` unavailable). Commands to verify when Docker Desktop is running:
-  - `node scripts/setup.cjs && docker compose up --build -d --wait`
-  - `BASE_URL=http://127.0.0.1:8080 node --env-file=.env scripts/rehearsal.cjs`
-  - `BASE_URL=http://127.0.0.1:8080 node --env-file=.env scripts/load.cjs`
+All infrastructure, database, cache, load, and monitoring checks were executed against the running Docker Compose stack (`db` Postgres 17, `cache` Redis 7, `east` & `west` Node 22 replicas, `edge` NGINX, `prometheus` v3.5.0, `grafana` v12.1.0). Raw outputs are saved under `evidence/`. Note: host port `8080` was occupied by an unrelated host `java` process (PID 7108), so `edge` was mapped via `EDGE_PORT=8088` (`http://127.0.0.1:8088`).
+
+- **NGINX & Rehearsal (`evidence/rehearsal.txt`, `evidence/nginx-checks.txt`):**
+  - `rehearsal.cjs` completed Flood hearing through NGINX: `folio-1798784457758 Published 7`.
+  - `/metrics` and `/metrics/` both returned HTTP `404` through NGINX.
+  - `X-Node` headers distributed across both replicas: `["east","east","west","west","east","east"]`.
+- **Migrations, Two-Connection Lock, `EXPLAIN ANALYZE` & Append-Only Trigger (`evidence/db-migrations-locks-explain.txt`):**
+  - Fresh migration `InitSchema1700000000000` applied cleanly on `evidence_mig`.
+  - **Two-connection lock test:** Connection 1 held `pg_advisory_xact_lock(hashtext('lock-folio'))`; Connection 2 with `SET LOCAL lock_timeout = '500ms'` failed with `55P03` (`canceling statement due to lock timeout`); Connection 3 on `'unrelated-folio'` progressed immediately.
+  - **`EXPLAIN ANALYZE` (10,000 synthetic rows in `decision`):** `Bitmap Index Scan on idx_decision_folio_version` (`Execution Time: 0.383 ms`, `Planning Time: 0.575 ms`).
+  - **Append-only trigger:** `DELETE FROM decision` rejected with `Decision journal is append-only; DELETE is not permitted`.
+- **`pg_dump` Restore & Replay (`evidence/pgdump-replay.txt`):**
+  - Dumped `evidence` to `evidence/backup.sql`, restored into `evidence_restore`, and ran `scripts/replay.cjs`: `replayedVersion: 7, divergences: [], match: true, phase: "Published"`.
+- **Load Testing & Lost-Replica Exercise (`evidence/load-healthy.txt`, `evidence/load-degraded.txt`, `evidence/reconcile-count.txt`):**
+  - **Hardware:** 16-core Intel i7-10700 @ 2.90 GHz, 7935 MB RAM (Windows / Docker Desktop).
+  - **Healthy (`SEED=1001`, 1000 ops, 20 clients):** `396.18 ops/s`, Reads `p50=34.7ms, p95=71.87ms`, Decisions `p50=37.98ms, p95=135.62ms`, `0` unexpected errors, `49` deliberate conflicts, `perNode: { east: 500, west: 500 }`.
+  - **Degraded (`west` stopped, `SEED=1002`, 1000 ops, 20 clients):** `221.52 ops/s`, Reads `p50=19.95ms, p95=32.4ms`, Decisions `p50=31.4ms, p95=65.51ms`, `0` unexpected errors, `35` deliberate conflicts, `perNode: { east: 1000 }`.
+  - **Reconciliation:** Restored `west`; PostgreSQL `decision` table confirmed **240** unique accepted decision keys (`120` from `k-1001-*` + `120` from `k-1002-*`).
+- **Prometheus & Grafana (`evidence/monitoring-alert.txt`, `evidence/restored-targets.txt`):**
+  - Confirmed `PalimpsestLostRedundancy` alert triggered (`state: "pending"`, `value: "1e+00"`) while `west:3000` was down; Grafana healthy (`12.1.0`, `database: "ok"`).
 - **CI/CD:** `.github/workflows/release.yml` builds once, runs `check`, `build`, `test`, `npm audit`, Trivy scan, Compose smoke/load, pushes once, and promotes the immutable `image_digest` through `staging` and approval-gated `examination`. `ops/release.sh` runs migrations separately and rolls back on failure.
 
 ---
@@ -99,11 +114,11 @@ See [`docs/DEFECTS.md`](DEFECTS.md) for the full 19-item defect log with minimal
 | Exact memoised planner + oracle | **DONE** | `recommend()` + `bruteForceRecommend()` |
 | Proofs, minimal sets, museum label | **DONE** | `explain()`, `scripts/check-proof.cjs` |
 | API, versioned cache, idempotency, replay | **DONE** | `src/store.ts`, `src/main.ts`, `scripts/replay.cjs` |
-| Postgres locks, `EXPLAIN ANALYZE`, `pg_dump` | **PARTIAL** | Migration/SQL written; **NOT VERIFIED** (no Docker daemon) |
+| Postgres locks, `EXPLAIN ANALYZE`, `pg_dump` | **DONE** | `evidence/db-migrations-locks-explain.txt`, `evidence/pgdump-replay.txt` |
 | Seam model 3-way eval & API parity | **DONE** | `scripts/train.cjs`, `scripts/evaluate.cjs` |
 | React SPA split, routes, accessibility | **DONE** | `web/`, Vite build 51 modules |
 | 3 Playwright E2E browser journeys | **NOT DONE** | Not installed/executed; API E2E verified in test 19 |
-| Prometheus/Grafana/Alerts/Load test | **PARTIAL** | Configs & `load.cjs` fixed; **NOT VERIFIED** (no Docker daemon) |
+| Prometheus/Grafana/Alerts/Load test | **DONE** | `evidence/load-healthy.txt`, `evidence/load-degraded.txt`, `evidence/monitoring-alert.txt` |
 | CI/CD digest promotion & rollback | **DONE** | `.github/workflows/release.yml`, `ops/release.sh` |
 
 ---
