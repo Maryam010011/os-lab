@@ -1,11 +1,21 @@
 {
-  "version": "logit-1",
+  "version": "logit-2",
+  "method": "logistic-regression",
+  "dataHash": "0e30fd835e059124",
+  "featureOrder": ["bias", "ink/100", "fibres/100", "gap/25"],
+  "transforms": {
+    "ink": "s.ink / 100",
+    "fibres": "s.fibres / 100",
+    "gap": "s.gap / 25",
+    "clamp": "[1e-9, 1 - 1e-9]"
+  },
   "w": [
-    -2.798341906666752,
-    3.7573145194124864,
-    3.385013192620149,
+    -2.798341906666752, 3.7573145194124864, 3.385013192620149,
     -2.3300857622448325
   ],
+  "devBrier": 0.18463799526430325,
   "brier": 0.15953861292887558,
-  "trainingRows": 1620
+  "trainingRows": 1620,
+  "seed": null,
+  "command": "npm run train"
 }
