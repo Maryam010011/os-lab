@@ -1,0 +1,22 @@
+groups:
+  - name: palimpsest_alerts
+    rules:
+      - alert: PalimpsestLostRedundancy
+        expr: sum(up{job="palimpsest"}) < 2
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Palimpsest API redundancy lost (fewer than 2 replicas UP)"
+          description: "Inspect docker compose ps, nginx logs, and restart the down replica. Recovery: sum(up{job=\"palimpsest\"}) == 2."
+      - alert: PalimpsestDegradedLatencyOrErrors
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(palimpsest_http_seconds_bucket[2m]))) > 0.5
+          or
+          (sum(rate(palimpsest_http_seconds_count{status=~"5.."}[2m])) / sum(rate(palimpsest_http_seconds_count[2m]))) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Palimpsest p95 latency > 500ms or 5xx error rate > 5%"
+          description: "Check DB/Redis health, replica logs by X-Request-Id, and active locks."

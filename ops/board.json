@@ -103,7 +103,7 @@
       },
       "targets": [
         {
-          "expr": "up{folio=\"palimpsest\"}",
+          "expr": "up{job=\"palimpsest\"}",
           "refId": "A"
         }
       ]
